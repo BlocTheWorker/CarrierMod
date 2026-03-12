@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<base xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema" type="string">
+  <tags>
+    <tag language="Русский" />
+  </tags>
+  <strings>
+    <string id="BLCCliLPkWgI" text="Знаменосец дошел до стен!" />
+	<string id="BLCCliLPkcas" text="Знаменосец" /> 	
+	<string id="BLCCOJoEzcxN" text="Вражеский Знаменосец дошел до стен!" /> 
+	<string id="BLCC5FzIOYzl" text="Обычное Знамя" />
+	<string id="BLCCX1clnt60" text="Знамя Гонфалон" />
+	<string id="BLCCX1clnt61" text="Факел" />	
+  </strings>
+</base>
