@@ -1,10 +1,12 @@
-﻿using Carrier.Behavior;
+using Carrier.Behavior;
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using TaleWorlds.CampaignSystem;
+using TaleWorlds.CampaignSystem.Encounters;
+using TaleWorlds.CampaignSystem.Party;
 using TaleWorlds.Core;
 using TaleWorlds.Engine;
 using TaleWorlds.Library;
@@ -47,15 +49,8 @@ namespace Carrier.Helper
         }
 
         public static bool IsFormationMounted(Formation f) {
-            int totalCount = f.CountOfUnits;
-            if (totalCount == 0) return false;
-            int mountedCount = 0;
-            for(int k=0; k < totalCount; k++) {
-                Agent a = f.GetUnitWithIndex(k);
-                if (a.HasMount) mountedCount++;
-            }
-            if (mountedCount == 0) return false;
-            return (mountedCount/totalCount) > 0.8;
+            if (f == null || f.CountOfUnits == 0) return false;
+            return f.HasAnyMountedUnit && f.CalculateHasSignificantNumberOfMounted;
         }
 
         /// <summary>
@@ -76,7 +71,7 @@ namespace Carrier.Helper
                         if (pb.LeaderHero != null && pb.LeaderHero.Clan != null)
                         {
                             int tier = pb.LeaderHero.Clan.Tier;
-                            while (basicTroop.Tier != tier && basicTroop != null)
+                            while (basicTroop != null && basicTroop.Tier != tier)
                             {
                                 CharacterObject[] targets = basicTroop.UpgradeTargets;
                                 if (targets.Length == 0)
