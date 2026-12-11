@@ -1,4 +1,4 @@
-﻿using Carrier.Behavior.Mission_Controller;
+using Carrier.Behavior.Mission_Controller;
 using Carrier.Helper;
 using Helpers;
 using System;
@@ -6,7 +6,11 @@ using System.Collections.Generic;
 using System.Linq;
 using TaleWorlds.CampaignSystem;
 using TaleWorlds.CampaignSystem.Actions;
+using TaleWorlds.CampaignSystem.Encounters;
 using TaleWorlds.CampaignSystem.GameMenus;
+using TaleWorlds.CampaignSystem.Party;
+using TaleWorlds.CampaignSystem.Roster;
+using TaleWorlds.CampaignSystem.Settlements;
 using TaleWorlds.Core;
 using TaleWorlds.Localization;
 using TaleWorlds.MountAndBlade;
@@ -57,7 +61,7 @@ namespace Carrier.Behavior {
                         party.PrisonRoster.RemoveTroop(FlagCarrier, count);
                     }
                 }
-            } catch (Exception e) {
+            } catch (Exception) {
 
             }
         }
@@ -68,18 +72,22 @@ namespace Carrier.Behavior {
         }
 
         private void AfterSettlementEntered(MobileParty party, Settlement settlement, Hero hero) {
-            if (party == null || settlement == null || hero == null || party.IsCaravan || party.IsBandit || party.IsBanditBossParty || party.IsCommonAreaParty || party.IsLeaderless) return;
+            if (party == null || settlement == null || hero == null || party.IsCaravan || party.IsBandit || party.IsBanditBossParty || party.IsMilitia || party.LeaderHero == null) return;
             if (party.LeaderHero.MapFaction != null && !party.LeaderHero.MapFaction.IsKingdomFaction) return;
             if (party.IsMainParty) return;
             if (!settlement.IsCastle && !settlement.IsTown) return;
             if (FlagCarrier == null) return;
             int reqCount = CalculateHowManyRequired(party);
-            if (reqCount < 0 ) {
-                party.MemberRoster.AddToCounts(FlagCarrier, reqCount * -1);
-                GiveGoldAction.ApplyBetweenCharacters(hero, null, reqCount * -1 * (int)_config.CARRIER_TROOP_COST);
+            if (reqCount < 0) {
+                int toAdd = System.Math.Min(-reqCount, party.Party.PartySizeLimit - party.Party.NumberOfAllMembers);
+                if (toAdd <= 0 || hero.Gold < toAdd * _config.CARRIER_TROOP_COST) return;
+                party.MemberRoster.AddToCounts(FlagCarrier, toAdd);
+                GiveGoldAction.ApplyBetweenCharacters(hero, null, toAdd * (int)_config.CARRIER_TROOP_COST);
             } else if (reqCount > 0) {
-                party.MemberRoster.RemoveTroop(FlagCarrier, reqCount);
-                GiveGoldAction.ApplyBetweenCharacters(null, hero, reqCount * (int)_config.CARRIER_TROOP_COST);
+                int toRemove = System.Math.Min(reqCount, party.MemberRoster.GetTroopCount(FlagCarrier));
+                if (toRemove <= 0) return;
+                party.MemberRoster.RemoveTroop(FlagCarrier, toRemove);
+                GiveGoldAction.ApplyBetweenCharacters(null, hero, toRemove * (int)_config.CARRIER_TROOP_COST);
             }
         }
 
@@ -97,7 +105,7 @@ namespace Carrier.Behavior {
         public void OnMissionStarted(IMission mission) {
             try {
                 Mission currrentMission = (Mission)mission;
-                if (currrentMission == null || currrentMission.CombatType != Mission.MissionCombatType.Combat || (PlayerEncounter.Battle != null && PlayerEncounter.Battle.IsAlleyFight)) return;
+                if (currrentMission == null || currrentMission.CombatType != Mission.MissionCombatType.Combat) return;
                 if (PlayerEncounter.EncounteredBattle == null) return;
                 currrentMission.AddMissionBehavior((MissionBehavior)new CarrierMissionController(_config));
                 if( _config.USE_UNIT_ORDER_RELAY_SOUNDS)
@@ -112,7 +120,8 @@ namespace Carrier.Behavior {
 
         private void game_menu_castle_recruit_banner_carrier_on_consequence(MenuCallbackArgs args)
         {
-            int countRequired = 2;
+            int countRequired = GetRecruitableCarrierCount();
+            if (FlagCarrier == null || countRequired <= 0) return;
             MobileParty.MainParty.MemberRoster.AddToCounts(FlagCarrier, countRequired, false, 0, 0, true, -1);
             GiveGoldAction.ApplyBetweenCharacters((Hero)null, Hero.MainHero, -(countRequired * (int)_config.CARRIER_TROOP_COST), false);
             GameMenu.SwitchToMenu("castle");
@@ -121,8 +130,10 @@ namespace Carrier.Behavior {
         private bool game_menu_castle_recruit_banner_carrier_on_condition(MenuCallbackArgs args)
         {
             bool canPlayerDo = true;
-            args.optionLeaveType = GameMenuOption.LeaveType.RansomAndBribe;
-            int countRequired = 2;
+            if (FlagCarrier == null) return false;
+            args.optionLeaveType = GameMenuOption.LeaveType.Ransom;
+            int countRequired = GetRecruitableCarrierCount();
+            if (countRequired <= 0) return false;
             float cost = countRequired * _config.CARRIER_TROOP_COST;
             MBTextManager.SetTextVariable("MEN_COUNT", countRequired);
             MBTextManager.SetTextVariable("MERCENARY_NAME", FlagCarrier.Name, false);
@@ -137,16 +148,25 @@ namespace Carrier.Behavior {
             if (canPlayerDo)
             {
                 int requiredCount = this.CalculateHowManyRequired(MobileParty.MainParty);
-                if (requiredCount >= 0)
+                int freeSlots = MobileParty.MainParty.Party.PartySizeLimit - MobileParty.MainParty.Party.NumberOfAllMembers;
+                if (requiredCount >= 0 || freeSlots < countRequired)
                 {
                     canPlayerDo = false;
                     disabledText = new TextObject("{=FVEvjlis}Party Size Limit Exceeded");
                 }
             }
 
-            return MenuHelper.SetOptionProperties(args, canPlayerDo, false, disabledText);
+            return MenuHelper.SetOptionProperties(args, true, canPlayerDo, disabledText);
         }
 
+
+        private int GetRecruitableCarrierCount()
+        {
+            if (MobileParty.MainParty == null) return 0;
+            int required = -CalculateHowManyRequired(MobileParty.MainParty);
+            int freeSlots = MobileParty.MainParty.Party.PartySizeLimit - MobileParty.MainParty.Party.NumberOfAllMembers;
+            return System.Math.Max(0, System.Math.Min(2, System.Math.Min(required, freeSlots)));
+        }
 
         private int CalculateHowManyRequired(MobileParty party)
         {
@@ -155,18 +175,14 @@ namespace Carrier.Behavior {
             {
                 currentCount = party.MemberRoster.GetTroopCount(FlagCarrier);
             }
-            FlattenedTroopRoster flatRoster = party.MemberRoster.ToFlattenedRoster();
             Dictionary<FormationClass, int> formationCounts = new Dictionary<FormationClass, int>();
-            foreach (FlattenedTroopRosterElement ftre in flatRoster)
+            foreach (TroopRosterElement element in party.MemberRoster.GetTroopRoster())
             {
-                if (formationCounts.ContainsKey(ftre.Troop.DefaultFormationClass))
-                {
-                    formationCounts[ftre.Troop.DefaultFormationClass] += 1;
-                }
-                else
-                {
-                    formationCounts.Add(ftre.Troop.DefaultFormationClass, 1);
-                }
+                if (element.Character == FlagCarrier || element.Number <= 0) continue;
+                FormationClass formation = element.Character.DefaultFormationClass;
+                int existing;
+                if (formationCounts.TryGetValue(formation, out existing)) formationCounts[formation] = existing + element.Number;
+                else formationCounts.Add(formation, element.Number);
             }
             foreach (KeyValuePair<FormationClass, int> keyValue in formationCounts)
             {
@@ -179,4 +195,6 @@ namespace Carrier.Behavior {
         // We really don't need to save anything 
         public override void SyncData(IDataStore dataStore) { }
     }
+
+    
 }
