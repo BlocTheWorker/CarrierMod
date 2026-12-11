@@ -1,14 +1,14 @@
-﻿<Module>
+<Module>
   <Name value="Carrier"/>
   <Id value="Carrier"/>
-  <Version value="v1.0.4.3"/>
+  <Version value="v1.7.0"/>
   <SingleplayerModule value="true"/>
   <MultiplayerModule value="false"/>
   <DependedModules>
-    <DependedModule Id="Native" DependentVersion="e1.6.5"/>
-    <DependedModule Id="SandBoxCore" DependentVersion="e1.6.5"/>
-    <DependedModule Id="Sandbox" DependentVersion="e1.6.5"/>
-    <DependedModule Id="StoryMode" DependentVersion="e1.6.5"/>
+    <DependedModule Id="Native" DependentVersion="v1.5.7"/>
+    <DependedModule Id="SandBoxCore" DependentVersion="v1.5.7"/>
+    <DependedModule Id="SandBox" DependentVersion="v1.5.7"/>
+    <DependedModule Id="StoryMode" DependentVersion="v1.5.7"/>
   </DependedModules>
   <SubModules>
     <SubModule>
